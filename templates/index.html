@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Resume Analyzer</title>
+  <style>
+    :root {
+      --bg: #f6f8fc;
+      --panel: rgba(255, 255, 255, 0.78);
+      --panel-solid: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: rgba(148, 163, 184, 0.22);
+      --primary: #4f46e5;
+      --primary-2: #7c3aed;
+      --shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+    }
+
+    body.dark {
+      --bg: #020617;
+      --panel: rgba(15, 23, 42, 0.76);
+      --panel-solid: #0f172a;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --border: rgba(148, 163, 184, 0.18);
+      --shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      font-family: Inter, Segoe UI, system-ui, sans-serif;
+      background:
+        radial-gradient(circle at top left, rgba(99, 102, 241, 0.18), transparent 28%),
+        radial-gradient(circle at top right, rgba(168, 85, 247, 0.16), transparent 24%),
+        var(--bg);
+      color: var(--text);
+      transition: background 0.25s ease, color 0.25s ease;
+    }
+
+    .app-shell {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 24px;
+      padding: 16px 20px;
+      background: var(--panel);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      box-shadow: var(--shadow);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-mark {
+      width: 44px;
+      height: 44px;
+      display: grid;
+      place-items: center;
+      border-radius: 14px;
+      color: white;
+      font-size: 20px;
+      background: linear-gradient(135deg, var(--primary), var(--primary-2));
+      box-shadow: 0 12px 24px rgba(79, 70, 229, 0.3);
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 18px;
+      line-height: 1.1;
+    }
+
+    .brand p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .ghost-btn,
+    .primary-btn,
+    button {
+      border: none;
+      border-radius: 14px;
+      padding: 12px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .ghost-btn {
+      background: var(--panel-solid);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .primary-btn,
+    button {
+      background: linear-gradient(135deg, var(--primary), var(--primary-2));
+      color: white;
+      box-shadow: 0 12px 24px rgba(79, 70, 229, 0.25);
+    }
+
+    .ghost-btn:hover,
+    .primary-btn:hover,
+    button:hover {
+      transform: translateY(-1px);
+    }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+    }
+
+    .panel,
+    .mini-card,
+    .chat-panel {
+      background: var(--panel);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      box-shadow: var(--shadow);
+    }
+
+    .panel {
+      padding: 22px;
+    }
+
+    .panel-head {
+      margin-bottom: 18px;
+    }
+
+    .panel-head h3,
+    .mini-card h4 {
+      margin: 0;
+      font-size: 18px;
+    }
+
+    .upload-form {
+      display: grid;
+      gap: 16px;
+    }
+
+    .dropzone {
+      position: relative;
+      padding: 28px;
+      border: 1.5px dashed rgba(99, 102, 241, 0.35);
+      border-radius: 20px;
+      background: linear-gradient(180deg, rgba(99, 102, 241, 0.06), rgba(99, 102, 241, 0.02));
+      text-align: center;
+      overflow: hidden;
+    }
+
+    .dropzone strong {
+      display: block;
+      font-size: 16px;
+      margin-bottom: 8px;
+    }
+
+    .dropzone p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .dropzone input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    .file-name {
+      margin-top: 12px;
+      font-size: 13px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .analyze-status {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .analyze-status.active {
+      display: inline-flex;
+    }
+
+    .analyze-loader {
+      width: 18px;
+      height: 18px;
+      border: 2px solid rgba(99, 102, 241, 0.2);
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      flex-shrink: 0;
+    }
+
+    .field label {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    input[type="text"],
+    .chat-input input {
+      width: 100%;
+      padding: 14px 15px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--panel-solid);
+      color: var(--text);
+      outline: none;
+      font-size: 14px;
+    }
+
+    input[type="text"]:focus,
+    .chat-input input:focus {
+      border-color: rgba(99, 102, 241, 0.6);
+      box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.12);
+    }
+
+    .score-panel {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 26px;
+    }
+
+    .score-circle {
+      width: 140px;
+      height: 140px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, var(--primary), var(--primary-2));
+      color: white;
+      font-size: 34px;
+      font-weight: 700;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+    }
+
+    .results-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .mini-card {
+      padding: 18px;
+      min-height: 180px;
+    }
+
+    .mini-card h4 {
+      margin-bottom: 14px;
+      font-size: 16px;
+    }
+
+    .tag-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .skill-tag {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 14px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--panel-solid);
+      color: var(--text);
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+    }
+
+    .strength-tag {
+      background: rgba(22, 163, 74, 0.1);
+      color: #166534;
+      border-color: rgba(22, 163, 74, 0.22);
+    }
+
+    .missing-tag {
+      background: rgba(239, 68, 68, 0.1);
+      color: #b91c1c;
+      border-color: rgba(239, 68, 68, 0.22);
+    }
+
+    body.dark .strength-tag {
+      color: #86efac;
+      background: rgba(22, 163, 74, 0.16);
+    }
+
+    body.dark .missing-tag {
+      color: #fca5a5;
+      background: rgba(239, 68, 68, 0.16);
+    }
+
+    .suggestions-list {
+      display: grid;
+      gap: 12px;
+      padding: 0;
+      margin: 0;
+      list-style: none;
+    }
+
+    .suggestions-list li {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      padding: 14px;
+      border-radius: 16px;
+      background: var(--panel-solid);
+      border: 1px solid var(--border);
+      line-height: 1.6;
+    }
+
+    .suggestions-list li::before {
+      content: "✦";
+      color: var(--primary);
+      font-weight: 700;
+      margin-top: 1px;
+    }
+
+    .chat-fab {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: linear-gradient(135deg, var(--primary), var(--primary-2));
+      color: white;
+      font-size: 24px;
+      cursor: pointer;
+      box-shadow: 0 16px 30px rgba(79, 70, 229, 0.32);
+      z-index: 30;
+    }
+
+    .floating-chat {
+      position: fixed;
+      right: 24px;
+      bottom: 94px;
+      width: 380px;
+      max-width: calc(100vw - 32px);
+      height: 560px;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(12px);
+      transition: all 0.22s ease;
+      z-index: 25;
+      overflow: hidden;
+    }
+
+    body.chat-open .floating-chat {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0);
+    }
+
+    .chat-top {
+      padding: 22px 22px 16px;
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(180deg, rgba(99, 102, 241, 0.08), transparent);
+    }
+
+    .chat-top h3 {
+      margin: 0;
+      font-size: 18px;
+    }
+
+    .chat-top p {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .chat-box {
+      height: 100%;
+      padding: 18px;
+      overflow: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      background: linear-gradient(180deg, transparent, rgba(99, 102, 241, 0.02));
+    }
+
+    .empty-chat {
+      margin: auto;
+      text-align: center;
+      color: var(--muted);
+      max-width: 260px;
+      line-height: 1.7;
+    }
+
+    .message-row {
+      display: flex;
+    }
+
+    .message-row.user { justify-content: flex-end; }
+    .message-row.ai { justify-content: flex-start; }
+
+    .message {
+      max-width: 86%;
+      padding: 13px 15px;
+      border-radius: 18px;
+      line-height: 1.6;
+      font-size: 14px;
+      border: 1px solid var(--border);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .message.user {
+      background: linear-gradient(135deg, var(--primary), var(--primary-2));
+      color: white;
+      border-top-right-radius: 6px;
+      border-color: transparent;
+    }
+
+    .message.ai {
+      background: var(--panel-solid);
+      color: var(--text);
+      border-top-left-radius: 6px;
+    }
+
+    .chat-input {
+      display: flex;
+      gap: 10px;
+      padding: 16px;
+      border-top: 1px solid var(--border);
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+    }
+
+    .status-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 16px 16px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .loader {
+      width: 14px;
+      height: 14px;
+      border: 2px solid rgba(99, 102, 241, 0.2);
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      display: none;
+    }
+
+    footer {
+      margin-top: 20px;
+      padding: 12px 4px 24px;
+      color: var(--muted);
+      font-size: 13px;
+      text-align: center;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    @media (max-width: 720px) {
+      .app-shell { padding: 16px; }
+      header { padding: 14px; }
+      .results-grid { grid-template-columns: 1fr; }
+      .chat-input { flex-direction: column; }
+      .chat-input button { width: 100%; }
+    }
+  </style>
+  <script>
+    function toggleDark() {
+      document.body.classList.toggle('dark');
+    }
+
+    function updateFileName(input) {
+      const fileName = document.getElementById('file-name');
+      if (!fileName) return;
+      const name = input.files && input.files[0] ? input.files[0].name : 'No resume selected';
+      fileName.textContent = name;
+    }
+
+    function showAnalyzeLoader(form) {
+      const status = document.getElementById('analyze-status');
+      const button = form.querySelector('button[type="submit"]');
+      if (status) status.classList.add('active');
+      if (button) {
+        button.disabled = true;
+        button.textContent = 'Analyzing...';
+        button.style.opacity = '0.8';
+      }
+      return true;
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+  </script>
+</head>
+<body>
+  <div class="app-shell">
+    <header>
+      <div class="brand">
+        <div class="brand-mark">✦</div>
+        <div>
+          <h1>AI Resume Analyzer</h1>
+          <p>Sharper resume feedback, cleaner insights, better job alignment</p>
+        </div>
+      </div>
+      <button class="ghost-btn" type="button" onclick="toggleDark()">Toggle theme</button>
+    </header>
+
+    <section class="main-grid">
+      <div class="panel">
+        <div class="panel-head">
+          <h3>Upload Resume</h3>
+        </div>
+
+        <form class="upload-form" method="POST" enctype="multipart/form-data" onsubmit="return showAnalyzeLoader(this)">
+          <label class="dropzone">
+            <strong>Drop resume here or click to upload</strong>
+            <p>PDF or DOCX</p>
+            <input type="file" name="resume" required onchange="updateFileName(this)" />
+            <div id="file-name" class="file-name">No resume selected</div>
+          </label>
+
+          <div class="field">
+            <label>Job description link</label>
+            <input type="text" name="job_url" placeholder="Paste job posting URL" />
+          </div>
+
+          <div class="form-actions">
+            <button class="primary-btn" type="submit">Analyze</button>
+          </div>
+
+          <div id="analyze-status" class="analyze-status">
+            <span class="analyze-loader"></span>
+            <span>Analyzing your resume...</span>
+          </div>
+        </form>
+      </div>
+
+      {% if score %}
+      <div class="panel score-panel">
+        <div class="score-circle">
+          <span>{{ score }}</span>
+        </div>
+      </div>
+
+      <div class="results-grid">
+        <div class="mini-card">
+          <h4>Strengths</h4>
+          <div class="tag-list">
+            {% for s in strengths %}
+            <span class="skill-tag strength-tag">{{ s }}</span>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div class="mini-card">
+          <h4>Missing Skills</h4>
+          <div class="tag-list">
+            {% for s in skills %}
+            <span class="skill-tag missing-tag">{{ s }}</span>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h4>Suggestions</h4>
+        <ul class="suggestions-list">
+          {% for s in suggestions %}
+          <li>{{ s }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+    </section>
+
+    <footer>Built for a cleaner AI resume workflow with Flask + LLM integration.</footer>
+  </div>
+</body>
+</html>
